@@ -1,0 +1,17 @@
+{
+  "name": "handy",
+  "owner": {
+    "name": "Weybig"
+  },
+  "metadata": {
+    "description": "Let your AI tool use Handy on your Android phone: read the screen, work in apps, put replies in Drafts. Works on any network; pauses when the computer gets hot."
+  },
+  "plugins": [
+    {
+      "name": "handy",
+      "source": "./plugins/handy",
+      "description": "Let your AI tool use Handy on your Android phone: read the screen, work in apps, put replies in Drafts. Works on any network; pauses when the computer gets hot.",
+      "version": "0.1.4"
+    }
+  ]
+}

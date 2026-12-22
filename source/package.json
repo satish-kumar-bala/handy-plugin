@@ -1,0 +1,21 @@
+{
+  "name": "handy-plugin",
+  "version": "0.1.4",
+  "description": "Let your own AI tool (Claude Code, Codex, MiniMax Code or any MCP tool) use Handy on your phone, on any network. Pauses when the computer gets hot.",
+  "type": "module",
+  "bin": {
+    "handy-plugin": "index.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "AGPL-3.0-only",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "bonjour-service": "^1.4.4",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.10"
+  }
+}

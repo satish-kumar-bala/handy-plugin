@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "phone": {
+      "command": "node",
+      "args": [
+        "${CLAUDE_PLUGIN_ROOT}/handy.mjs",
+        "serve"
+      ]
+    }
+  }
+}

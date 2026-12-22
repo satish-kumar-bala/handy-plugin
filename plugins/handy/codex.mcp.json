@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "phone": {
+      "command": "node",
+      "args": [
+        "./handy.mjs",
+        "serve"
+      ],
+      "cwd": "."
+    }
+  }
+}

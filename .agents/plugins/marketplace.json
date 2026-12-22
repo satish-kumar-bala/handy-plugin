@@ -1,0 +1,20 @@
+{
+  "name": "handy",
+  "interface": {
+    "displayName": "Handy"
+  },
+  "plugins": [
+    {
+      "name": "handy",
+      "source": {
+        "source": "local",
+        "path": "./plugins/handy"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_USE"
+      },
+      "category": "Productivity"
+    }
+  ]
+}
