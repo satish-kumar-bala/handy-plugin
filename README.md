@@ -2,16 +2,39 @@
 
 Let your AI tool use Handy on your Android phone: read the screen, work in apps, put replies in Drafts. Works on any network; pauses when the computer gets hot.
 
-## Install
-- **Claude Code:** `/plugin marketplace add satish-kumar-bala/handy-plugin`, then `/plugin install handy@handy`.
-- **Codex:** `codex plugin marketplace add satish-kumar-bala/handy-plugin`, then `/plugins` in Codex.
+## Before you start
+- The **Handy** app on your Android phone.
+- **Node.js 18 or newer** on your computer (https://nodejs.org - the "LTS" download). The plugin runs with it.
+- **Codex** or **Claude Code** installed and signed in with your own plan.
 
-You also need the **Handy** app on your Android phone. In Handy: menu -> **My AI subscription** -> **Get code**, then ask
-your AI tool to connect Handy with that code.
+## Codex - 4 steps
+1. In a terminal, add this plugin source:
+   ```
+   codex plugin marketplace add satish-kumar-bala/handy-plugin
+   ```
+2. Install the plugin:
+   ```
+   codex plugin add handy@handy
+   ```
+3. On your phone, open **Handy** -> menu -> **My AI subscription** -> switch on **Let my computer connect** -> tap
+   **Get code**. You get a 6-character code.
+4. Start Codex and say: **"Connect Handy with code ABC123"** (your code). Tap **Allow** on the phone. Done.
+
+Optional: say **"Keep Handy working in the background"** so the bots on your phone can use Codex while Codex is closed.
+To update later: `codex plugin marketplace upgrade handy`.
+
+## Claude Code - 4 steps
+1. In Claude Code, type: `/plugin marketplace add satish-kumar-bala/handy-plugin`
+2. Then: `/plugin install handy@handy`
+3. On your phone: **Handy** -> menu -> **My AI subscription** -> **Let my computer connect** -> **Get code**.
+4. Tell Claude: **"Connect Handy with code ABC123"** and tap **Allow** on the phone.
+
+To update later: `claude plugin update handy@handy`.
 
 ## What it does
 Your own AI tool (on your own plan) reads your phone's screen, works in apps and puts replies in **Drafts** for you to
 send. It never sends, pays, buys or deletes by itself. It pauses when the computer gets too hot or the battery is low.
+Privacy: https://weybig.com/privacy
 
 ## Source and licence
 - `plugins/handy/handy.mjs` is built from the files in `source/` (`node source/build_plugin.mjs` with the
