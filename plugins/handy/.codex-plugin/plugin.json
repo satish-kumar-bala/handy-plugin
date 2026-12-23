@@ -1,6 +1,6 @@
 {
   "name": "handy",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "Let your AI tool use Handy on your Android phone: read the screen, work in apps, put replies in Drafts. Works on any network; pauses when the computer gets hot.",
   "author": {
     "name": "Weybig"

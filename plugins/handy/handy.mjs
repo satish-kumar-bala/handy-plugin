@@ -42453,8 +42453,10 @@ __export(helper_exports, {
   TASK_LIMIT_MS: () => TASK_LIMIT_MS,
   WEB_TOOLS: () => WEB_TOOLS,
   checkAiTool: () => checkAiTool,
+  commandLineOf: () => commandLineOf,
   engineCommand: () => engineCommand,
   helper: () => helper,
+  isHelperCommand: () => isHelperCommand,
   keepAwake: () => keepAwake,
   runEngine: () => runEngine,
   sendRules: () => sendRules,
@@ -42464,7 +42466,7 @@ __export(helper_exports, {
 import fs6 from "node:fs";
 import os6 from "node:os";
 import path6 from "node:path";
-import { spawn as spawn2 } from "node:child_process";
+import { spawn as spawn2, execFileSync as execFileSync2 } from "node:child_process";
 import { fileURLToPath as fileURLToPath2 } from "node:url";
 function sendRules(send) {
   if (send === "one") return [
@@ -42657,22 +42659,61 @@ function clock(hhmm2) {
   if (d < /* @__PURE__ */ new Date()) d.setDate(d.getDate() + 1);
   return d.getTime();
 }
-function takeLock(dir) {
+function commandLineOf(pid) {
+  pid = Number(pid);
+  if (!Number.isInteger(pid) || pid <= 0) return null;
+  try {
+    if (process.platform === "win32") {
+      const out = execFileSync2(
+        "powershell.exe",
+        [
+          "-NoProfile",
+          "-NonInteractive",
+          "-Command",
+          `$p = Get-CimInstance Win32_Process -Filter "ProcessId=${pid}"; if ($p) { $p.CommandLine }`
+        ],
+        { encoding: "utf8", timeout: 2e4, windowsHide: true, stdio: ["ignore", "pipe", "ignore"] }
+      );
+      return out.trim() || null;
+    }
+    if (process.platform === "linux") return fs6.readFileSync(`/proc/${pid}/cmdline`, "utf8").split("\0").join(" ").trim() || null;
+    return execFileSync2("ps", ["-o", "command=", "-p", String(pid)], { encoding: "utf8", timeout: 1e4 }).trim() || null;
+  } catch {
+    return null;
+  }
+}
+function isHelperCommand(cmd) {
+  return /(?:^|[\\/\s"'])(?:handy|index)\.mjs["']?\s+(?:[^\n]*\s)?helper(?:\s|"|'|$)/i.test(String(cmd || ""));
+}
+function takeLock(dir, { alive = pidAlive, commandLine = commandLineOf, say = () => {
+} } = {}) {
   const f = path6.join(dir, "helper.lock");
   try {
-    const pid = parseInt(fs6.readFileSync(f, "utf8"), 10);
-    if (pid && pid !== process.pid) {
-      try {
-        process.kill(pid, 0);
-        return false;
-      } catch {
-      }
+    const raw = fs6.readFileSync(f, "utf8").trim();
+    let pid;
+    try {
+      pid = Number(JSON.parse(raw)?.pid ?? raw);
+    } catch {
+      pid = parseInt(raw, 10);
+    }
+    if (pid && pid !== process.pid && alive(pid)) {
+      const cmd = commandLine(pid);
+      if (cmd === null || isHelperCommand(cmd)) return false;
+      say(`The old lock pointed at process ${pid}, which is not a Handy helper now; taking over.`);
     }
   } catch {
   }
   fs6.mkdirSync(dir, { recursive: true });
-  fs6.writeFileSync(f, String(process.pid));
+  fs6.writeFileSync(f, JSON.stringify({ pid: process.pid, started: (/* @__PURE__ */ new Date()).toISOString() }));
   return true;
+}
+function pidAlive(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return e?.code === "EPERM";
+  }
 }
 async function helper(argv, {
   phoneRequest: phoneRequest2,
@@ -42692,7 +42733,7 @@ async function helper(argv, {
     const plain = say;
     say = (m) => plain(`${(/* @__PURE__ */ new Date()).toLocaleTimeString("en-GB")} ${m}`);
   }
-  if (!once && !takeLock(path6.dirname(pausedFile))) {
+  if (!once && !takeLock(path6.dirname(pausedFile), { say })) {
     say("A Handy helper is already running on this computer.");
     return;
   }

@@ -1,6 +1,6 @@
 {
   "name": "handy-plugin",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "Let your own AI tool (Claude Code, Codex, MiniMax Code or any MCP tool) use Handy on your phone, on any network. Pauses when the computer gets hot.",
   "type": "module",
   "bin": {

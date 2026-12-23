@@ -9,7 +9,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { spawn } from "node:child_process";
+import { spawn, execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { waitUntilFine, careOn, setCare } from "./health.mjs";
 import * as usage from "./usage.mjs";
@@ -193,16 +193,56 @@ function clock(hhmm) {
  * night wake-up; works while there are tasks, ends after 10 quiet minutes or at --until (default 06:00), and the
  * computer goes back to sleep by its own settings.
  */
-/** One helper per computer: a lock file with the running helper's process id. */
-export function takeLock(dir) {
+/**
+ * The command line of a running process, or null if it cannot be read (or the process is gone).
+ * Windows: from the process list (Get-CimInstance); Linux: /proc; macOS: ps.
+ */
+export function commandLineOf(pid) {
+  pid = Number(pid);
+  if (!Number.isInteger(pid) || pid <= 0) return null;
+  try {
+    if (process.platform === "win32") {
+      const out = execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command",
+        `$p = Get-CimInstance Win32_Process -Filter "ProcessId=${pid}"; if ($p) { $p.CommandLine }`],
+        { encoding: "utf8", timeout: 20000, windowsHide: true, stdio: ["ignore", "pipe", "ignore"] });
+      return out.trim() || null;
+    }
+    if (process.platform === "linux") return fs.readFileSync(`/proc/${pid}/cmdline`, "utf8").split("\0").join(" ").trim() || null;
+    return execFileSync("ps", ["-o", "command=", "-p", String(pid)], { encoding: "utf8", timeout: 10000 }).trim() || null;
+  } catch { return null; }
+}
+
+/** True when this command line is a Handy helper (the all-day one or the night run): handy.mjs / index.mjs helper. */
+export function isHelperCommand(cmd) {
+  return /(?:^|[\\/\s"'])(?:handy|index)\.mjs["']?\s+(?:[^\n]*\s)?helper(?:\s|"|'|$)/i.test(String(cmd || ""));
+}
+
+/**
+ * One helper per computer: a lock file with the running helper's process id.
+ * A process id alone is not proof (23-Dec-2026: after a restart Windows gave the old helper's id, 25372, to
+ * OneDrive, and the helper never started again). So the lock is only honoured when that process is alive AND its
+ * command line shows a Handy helper; otherwise the lock is stale and this helper takes it over. If the command
+ * line cannot be read, the lock is honoured (two helpers at once would break each other's tasks).
+ */
+export function takeLock(dir, { alive = pidAlive, commandLine = commandLineOf, say = () => {} } = {}) {
   const f = path.join(dir, "helper.lock");
   try {
-    const pid = parseInt(fs.readFileSync(f, "utf8"), 10);
-    if (pid && pid !== process.pid) { try { process.kill(pid, 0); return false; } catch { /* that helper is gone */ } }
+    const raw = fs.readFileSync(f, "utf8").trim();
+    let pid;
+    try { pid = Number(JSON.parse(raw)?.pid ?? raw); } catch { pid = parseInt(raw, 10); }
+    if (pid && pid !== process.pid && alive(pid)) {
+      const cmd = commandLine(pid);
+      if (cmd === null || isHelperCommand(cmd)) return false;
+      say(`The old lock pointed at process ${pid}, which is not a Handy helper now; taking over.`);
+    }
   } catch { /* no lock yet */ }
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(f, String(process.pid));
+  fs.writeFileSync(f, JSON.stringify({ pid: process.pid, started: new Date().toISOString() }));
   return true;
+}
+
+function pidAlive(pid) {
+  try { process.kill(pid, 0); return true; } catch (e) { return e?.code === "EPERM"; }
 }
 
 export async function helper(argv, { phoneRequest, loadLink, saveLink, runTask = runEngine, health = waitUntilFine,
@@ -211,7 +251,7 @@ export async function helper(argv, { phoneRequest, loadLink, saveLink, runTask =
   // Every line with its time, so a slow step shows in helper.log (a 4-minute start could not be explained, 22-Dec).
   if (!once) { const plain = say; say = (m) => plain(`${new Date().toLocaleTimeString("en-GB")} ${m}`); }
   // One helper at a time: a night run that finds the all-day helper running does nothing (found 22-Dec).
-  if (!once && !takeLock(path.dirname(pausedFile))) { say("A Handy helper is already running on this computer."); return; }
+  if (!once && !takeLock(path.dirname(pausedFile), { say })) { say("A Handy helper is already running on this computer."); return; }
   let link = loadLink();
   if (!link && argv.includes("--night")) { say("No phone connected; nothing to do tonight."); return; }
   if (!link) say("No phone connected yet. Waiting - run: npx handy-plugin connect");

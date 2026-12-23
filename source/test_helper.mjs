@@ -8,6 +8,47 @@ import path from "node:path";
 import fs from "node:fs";
 import { spawn } from "node:child_process";
 
+// ---- The lock (bug 23-Dec-2026): after a restart Windows gave the old helper's process id to OneDrive, and the
+// helper said "already running" and never started. A lock only counts when that process really is a Handy helper.
+{
+  const { takeLock, isHelperCommand } = await import("./helper.mjs");
+  const lockDir = fs.mkdtempSync(path.join(os.tmpdir(), "handy-lock-test-"));
+  const lockFile = path.join(lockDir, "helper.lock");
+  const ours = () => JSON.parse(fs.readFileSync(lockFile, "utf8")).pid === process.pid;
+  const wait = (p) => new Promise((r) => p.once("spawn", r));
+  // A live process that is NOT a Handy helper holds the old id (the OneDrive case): the lock is stale, take it.
+  const other = spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)"], { stdio: "ignore" });
+  await wait(other);
+  fs.writeFileSync(lockFile, String(other.pid));                       // the old plain-number lock
+  assert.equal(takeLock(lockDir), true, "a reused process id (not a helper) does not block the helper");
+  assert.ok(ours(), "the lock now holds this helper");
+  // A live process that IS a Handy helper: stay out of its way.
+  const real = spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)", "index.mjs", "helper", "--engine", "claude"],
+    { stdio: "ignore" });
+  await wait(real);
+  fs.writeFileSync(lockFile, JSON.stringify({ pid: real.pid, started: new Date().toISOString() }));
+  assert.equal(takeLock(lockDir), false, "a real running helper keeps the lock");
+  // That helper is gone: take the lock.
+  real.kill(); other.kill();
+  await new Promise((r) => setTimeout(r, 500));
+  assert.equal(takeLock(lockDir), true, "a stopped helper's lock is taken over");
+  // Our own id, or a lock that cannot be read: take it.
+  assert.equal(takeLock(lockDir), true);
+  fs.writeFileSync(lockFile, "rubbish"); assert.equal(takeLock(lockDir), true);
+  // Cannot read the command line: honour the lock (two helpers would break each other's tasks).
+  fs.writeFileSync(lockFile, "999999");
+  assert.equal(takeLock(lockDir, { alive: () => true, commandLine: () => null }), false);
+  assert.equal(takeLock(lockDir, { alive: () => true, commandLine: () => '"C:\\x\\OneDrive.exe" /background' }), true);
+  // Which command lines count as a helper.
+  assert.ok(isHelperCommand('"C:\\Program Files\\nodejs\\node.exe" C:\\Users\\a\\.handy\\handy.mjs helper --engine claude'));
+  assert.ok(isHelperCommand("node index.mjs helper --night --engine codex --until 06:00"));
+  assert.ok(!isHelperCommand("node index.mjs serve"));
+  assert.ok(!isHelperCommand('"C:\\Program Files\\Microsoft OneDrive\\OneDrive.exe" /background'));
+  fs.rmSync(lockDir, { recursive: true, force: true });
+  console.log("LOCK TESTS PASSED");
+  if (process.argv.includes("--lock-only")) process.exit(0);
+}
+
 process.env.HANDY_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "handy-helper-test-")); // Claude Code keeps its own sign-in
 const { PORT } = await import("./index.mjs");
 const KEY = "test-key-helper";
